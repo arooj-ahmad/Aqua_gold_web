@@ -16,6 +16,7 @@ export default function CustomerSetup({
   const [rate, setRate] = useState(customer?.rate ? String(customer.rate) : '');
   const [errors, setErrors] = useState({});
   const [confirmReset, setConfirmReset] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync form when customer changes or isNew changes
   useEffect(() => {
@@ -52,16 +53,23 @@ export default function CustomerSetup({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!validate()) return;
+    if (!validate() || isSubmitting) return;
 
-    onSaveCustomer({
-      name: name.trim(),
-      phone: phone.trim(),
-      rate: Math.round(Number(rate) * 100) / 100,
-    });
-    setIsEditing(false);
+    setIsSubmitting(true);
+    try {
+      const saved = await onSaveCustomer({
+        name: name.trim(),
+        phone: phone.trim(),
+        rate: Math.round(Number(rate) * 100) / 100,
+      });
+      if (saved !== false) {
+        setIsEditing(false);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCancelEdit = () => {
@@ -85,13 +93,18 @@ export default function CustomerSetup({
     setIsEditing(false);
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (!confirmReset) {
       setConfirmReset(true);
       return;
     }
-    onResetCustomer();
-    setConfirmReset(false);
+    setIsSubmitting(true);
+    try {
+      await onResetCustomer();
+      setConfirmReset(false);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -302,9 +315,14 @@ export default function CustomerSetup({
               )}
               <button
                 type="submit"
-                className="inline-flex items-center justify-center rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700"
+                disabled={isSubmitting}
+                className="inline-flex items-center justify-center rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {isNew ? 'Create Customer' : 'Update Customer & Rate'}
+                {isSubmitting
+                  ? 'Saving...'
+                  : isNew
+                  ? 'Create Customer'
+                  : 'Update Customer & Rate'}
               </button>
             </div>
           </form>

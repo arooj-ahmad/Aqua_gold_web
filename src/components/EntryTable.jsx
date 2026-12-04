@@ -43,12 +43,12 @@ export default function EntryTable({
     return [...ledger].reverse();
   }, [entries]);
 
-  const handleClearClick = () => {
+  const handleClearClick = async () => {
     if (!confirmClear) {
       setConfirmClear(true);
       return;
     }
-    onClearAll();
+    await onClearAll();
     setConfirmClear(false);
   };
 

@@ -14,6 +14,7 @@ export default function DailyEntryForm({ customer, onAddEntry }) {
   const [emptyBottles, setEmptyBottles] = useState('0');
   const [amountPaid, setAmountPaid] = useState('');
   const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setRefills('');
@@ -66,30 +67,35 @@ export default function DailyEntryForm({ customer, onAddEntry }) {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isLocked || !validate()) return;
+    if (isLocked || isSubmitting || !validate()) return;
 
     const refillCount = Number(refills);
     const emptyCount = emptyBottles === '' ? 0 : Number(emptyBottles);
     const paidAmount =
       amountPaid === '' ? 0 : Math.round(Number(amountPaid) * 100) / 100;
 
-    onAddEntry({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      date,
-      refills: refillCount,
-      emptyBottles: emptyCount,
-      rate: customer.rate,
-      amountPaid: paidAmount,
-      dailyTotal: calculateDailyTotal(refillCount, customer.rate),
-      createdAt: Date.now(),
-    });
+    setIsSubmitting(true);
+    try {
+      const saved = await onAddEntry({
+        date,
+        refills: refillCount,
+        emptyBottles: emptyCount,
+        rate: customer.rate,
+        amountPaid: paidAmount,
+        dailyTotal: calculateDailyTotal(refillCount, customer.rate),
+      });
 
-    setRefills('');
-    setEmptyBottles('0');
-    setAmountPaid('');
-    setErrors({});
+      if (saved !== false) {
+        setRefills('');
+        setEmptyBottles('0');
+        setAmountPaid('');
+        setErrors({});
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -278,7 +284,7 @@ export default function DailyEntryForm({ customer, onAddEntry }) {
 
             <button
               type="submit"
-              disabled={isLocked}
+              disabled={isLocked || isSubmitting}
               className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-cyan-700 hover:to-blue-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <svg
@@ -295,7 +301,7 @@ export default function DailyEntryForm({ customer, onAddEntry }) {
                   d="M12 4.5v15m7.5-7.5h-15"
                 />
               </svg>
-              Add Entry
+              {isSubmitting ? 'Saving...' : 'Add Entry'}
             </button>
           </div>
         </div>
